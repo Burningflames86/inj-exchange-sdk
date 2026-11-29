@@ -1,6 +1,7 @@
 import { ChannelCredentials, credentials, ChannelOptions } from "@grpc/grpc-js";
 
 import { StreamManager } from "../../../managers/StreamManager";
+import type { StreamManagerRetryConfig } from "../../../types/stream";
 import {
   InjectiveSpotExchangeRPCClient,
   StreamMarketsRequest,
@@ -19,13 +20,16 @@ import {
 } from "../../../gen/exchange/injective_spot_exchange_rpc";
 
 export class IndexerSpotStreamClient {
+  private retryConfig?: Partial<StreamManagerRetryConfig>;
   private client: InjectiveSpotExchangeRPCClient;
 
   constructor(
     address: string,
     serverCredentials?: ChannelCredentials,
     options?: ChannelOptions,
+    retryConfig?: Partial<StreamManagerRetryConfig>,
   ) {
+    this.retryConfig = retryConfig;
     if (!serverCredentials) serverCredentials = credentials.createSsl();
     this.client = new InjectiveSpotExchangeRPCClient(
       address,
@@ -43,6 +47,7 @@ export class IndexerSpotStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveSpotExchangeRPCService.streamMarkets.path,
+      this.retryConfig,
     );
   }
 
@@ -55,6 +60,7 @@ export class IndexerSpotStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveSpotExchangeRPCService.streamOrderbookV2.path,
+      this.retryConfig,
     );
   }
 
@@ -69,6 +75,7 @@ export class IndexerSpotStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveSpotExchangeRPCService.streamOrderbookUpdate.path,
+      this.retryConfig,
     );
   }
 
@@ -80,6 +87,7 @@ export class IndexerSpotStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveSpotExchangeRPCService.streamOrders.path,
+      this.retryConfig,
     );
   }
 
@@ -91,6 +99,7 @@ export class IndexerSpotStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveSpotExchangeRPCService.streamTradesV2.path,
+      this.retryConfig,
     );
   }
 
@@ -104,6 +113,7 @@ export class IndexerSpotStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveSpotExchangeRPCService.streamOrdersHistory.path,
+      this.retryConfig,
     );
   }
 }

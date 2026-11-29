@@ -44,9 +44,9 @@ describe("message encoding", () => {
           name.startsWith("Msg") && typeof value === "function",
       )
       .map(([name]) => name)
-      .sort();
+      .toSorted();
 
-    expect(encodingCases.map((testCase) => testCase.name).sort()).toEqual(
+    expect(encodingCases.map((testCase) => testCase.name).toSorted()).toEqual(
       exported,
     );
 

@@ -1,6 +1,7 @@
 import { ChannelCredentials, credentials, ChannelOptions } from "@grpc/grpc-js";
 
 import { StreamManager } from "../../../managers/StreamManager";
+import type { StreamManagerRetryConfig } from "../../../types/stream";
 import {
   InjectivePortfolioRPCClient,
   StreamAccountPortfolioRequest,
@@ -9,13 +10,16 @@ import {
 } from "../../../gen/exchange/injective_portfolio_rpc";
 
 export class IndexerPortfolioStreamClient {
+  private retryConfig?: Partial<StreamManagerRetryConfig>;
   private client: InjectivePortfolioRPCClient;
 
   constructor(
     address: string,
     serverCredentials?: ChannelCredentials,
     options?: ChannelOptions,
+    retryConfig?: Partial<StreamManagerRetryConfig>,
   ) {
+    this.retryConfig = retryConfig;
     if (!serverCredentials) serverCredentials = credentials.createSsl();
     this.client = new InjectivePortfolioRPCClient(
       address,
@@ -36,6 +40,7 @@ export class IndexerPortfolioStreamClient {
     return new StreamManager(
       streamFactory,
       InjectivePortfolioRPCService.streamAccountPortfolio.path,
+      this.retryConfig,
     );
   }
 }

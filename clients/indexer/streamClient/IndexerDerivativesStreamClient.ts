@@ -1,6 +1,7 @@
 import { ChannelCredentials, credentials, ChannelOptions } from "@grpc/grpc-js";
 
 import { StreamManager } from "../../../managers/StreamManager";
+import type { StreamManagerRetryConfig } from "../../../types/stream";
 import {
   InjectiveDerivativeExchangeRPCClient,
   StreamPositionsV2Request,
@@ -21,13 +22,16 @@ import {
 } from "../../../gen/exchange/injective_derivative_exchange_rpc";
 
 export class IndexerDerivativesStreamClient {
+  private retryConfig?: Partial<StreamManagerRetryConfig>;
   private client: InjectiveDerivativeExchangeRPCClient;
 
   constructor(
     address: string,
     serverCredentials?: ChannelCredentials,
     options?: ChannelOptions,
+    retryConfig?: Partial<StreamManagerRetryConfig>,
   ) {
+    this.retryConfig = retryConfig;
     if (!serverCredentials) serverCredentials = credentials.createSsl();
     this.client = new InjectiveDerivativeExchangeRPCClient(
       address,
@@ -44,6 +48,7 @@ export class IndexerDerivativesStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveDerivativeExchangeRPCService.streamMarket.path,
+      this.retryConfig,
     );
   }
 
@@ -55,6 +60,7 @@ export class IndexerDerivativesStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveDerivativeExchangeRPCService.streamOrderbookV2.path,
+      this.retryConfig,
     );
   }
 
@@ -68,6 +74,7 @@ export class IndexerDerivativesStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveDerivativeExchangeRPCService.streamOrderbookUpdate.path,
+      this.retryConfig,
     );
   }
 
@@ -79,6 +86,7 @@ export class IndexerDerivativesStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveDerivativeExchangeRPCService.streamPositionsV2.path,
+      this.retryConfig,
     );
   }
 
@@ -90,6 +98,7 @@ export class IndexerDerivativesStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveDerivativeExchangeRPCService.streamTradesV2.path,
+      this.retryConfig,
     );
   }
   public streamOrders(
@@ -100,6 +109,7 @@ export class IndexerDerivativesStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveDerivativeExchangeRPCService.streamOrders.path,
+      this.retryConfig,
     );
   }
 
@@ -113,6 +123,7 @@ export class IndexerDerivativesStreamClient {
     return new StreamManager(
       streamFactory,
       InjectiveDerivativeExchangeRPCService.streamOrdersHistory.path,
+      this.retryConfig,
     );
   }
 }
