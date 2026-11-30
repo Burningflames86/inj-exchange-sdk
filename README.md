@@ -211,6 +211,30 @@ and need a trigger price.
 
 **Deposits cannot target the default subaccount.** Use nonce ≥ 1.
 
+## Streams
+
+The stream clients return a `StreamManager` rather than a raw gRPC stream, because
+a market feed drops and an orderbook has to come back without the caller noticing:
+
+```ts
+const feed = client.streamOrderbookV2({ marketId });
+feed.on("data", (orderbook) => { /* ... */ });
+feed.on("disconnect", ({ reason, willRetry, attempt }) => { /* ... */ });
+feed.start();
+```
+
+Events are `data`, `connect` (`isReconnect`, `attempt`), `retry` (the `delayMs` it
+will wait and the `nextBackoff`), `disconnect` (`reason`, `willRetry`, `attempt`)
+and `error`.
+
+Retrying is on by default — five attempts, 1 s doubling to a 30 s cap, and a
+connection that stays up for 5 s resets the counter. Only `UNAVAILABLE`,
+`DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNKNOWN`, `INTERNAL`, `DATA_LOSS` and
+`ABORTED` are retried; anything else ends the stream and reports it. The policy is
+readable as `DEFAULT_RETRY_CONFIG`, and the stream client's fourth argument
+replaces any part of it — `enabled: false` makes a dropped feed loud instead of
+silent.
+
 ## Markets used for the proofs
 
 - INJ/USDC PERP `0x790aee464fbbd02cf4476444554c71d1225f7edfe15e6dc7f874c455fd883d31` — quote USDC `erc20:0xa00C59fF5a080D2b954d0c75e46E22a0c371235a`, initial margin ratio 0.0333 (30x), minimum quantity 0.01 INJ
