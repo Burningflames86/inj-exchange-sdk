@@ -12,14 +12,20 @@ import {
 } from "@grpc/grpc-js";
 import { getServiceAndMethodFromPath } from "../utils/helper";
 
-const DEFAULT_RETRY_CONFIG: StreamManagerRetryConfig = {
-  enabled: true,
-  maxAttempts: 5,
-  maxDelayMs: 30000,
-  backoffMultiplier: 2,
-  initialDelayMs: 1000,
-  stableConnectionMs: 5000,
-};
+/**
+ * What a stream client applies when the caller passes no retryConfig, exported
+ * so a caller can read the policy instead of inferring it from the docs. Frozen
+ * because a spread of it should never be able to change it for everyone else.
+ */
+export const DEFAULT_RETRY_CONFIG: Readonly<StreamManagerRetryConfig> =
+  Object.freeze({
+    enabled: true,
+    maxAttempts: 5,
+    maxDelayMs: 30000,
+    backoffMultiplier: 2,
+    initialDelayMs: 1000,
+    stableConnectionMs: 5000,
+  });
 
 function ifRetryableError(code: status | undefined): boolean {
   switch (code) {

@@ -2,7 +2,10 @@ import { describe, expect, it } from "bun:test";
 import { EventEmitter } from "eventemitter3";
 import { status } from "@grpc/grpc-js";
 
-import { StreamManager } from "../../managers/StreamManager";
+import {
+  DEFAULT_RETRY_CONFIG,
+  StreamManager,
+} from "../../managers/StreamManager";
 import {
   StreamDisconnectReason,
   type StreamManagerRetryConfig,
@@ -134,5 +137,19 @@ describe("StreamManager retry policy", () => {
     expect(retries).toHaveLength(1);
     expect(streams).toHaveLength(2);
     expect(connects.at(-1)).toMatchObject({ isReconnect: true });
+  });
+});
+
+describe("DEFAULT_RETRY_CONFIG", () => {
+  it("is what a caller gets by passing nothing, and cannot be edited", () => {
+    expect(DEFAULT_RETRY_CONFIG).toEqual({
+      enabled: true,
+      maxAttempts: 5,
+      initialDelayMs: 1000,
+      maxDelayMs: 30000,
+      backoffMultiplier: 2,
+      stableConnectionMs: 5000,
+    });
+    expect(Object.isFrozen(DEFAULT_RETRY_CONFIG)).toBe(true);
   });
 });
