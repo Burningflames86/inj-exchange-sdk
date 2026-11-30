@@ -225,15 +225,24 @@ feed.start();
 
 Events are `data`, `connect` (`isReconnect`, `attempt`), `retry` (the `delayMs` it
 will wait and the `nextBackoff`), `disconnect` (`reason`, `willRetry`, `attempt`)
-and `error`.
+and `error`. `feed.state` reads the lifecycle, and `StreamState.Failed` is the end
+of it.
 
-Retrying is on by default — five attempts, 1 s doubling to a 30 s cap, and a
-connection that stays up for 5 s resets the counter. Only `UNAVAILABLE`,
-`DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNKNOWN`, `INTERNAL`, `DATA_LOSS` and
-`ABORTED` are retried; anything else ends the stream and reports it. The policy is
-readable as `DEFAULT_RETRY_CONFIG`, and the stream client's fourth argument
-replaces any part of it — `enabled: false` makes a dropped feed loud instead of
-silent.
+Retrying is on by default — five attempts, 1 s doubling to a 30 s cap. Only
+`UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`, `UNKNOWN`, `INTERNAL`,
+`DATA_LOSS` and `ABORTED` are retried; anything else ends the stream and reports
+it. The policy is readable as `DEFAULT_RETRY_CONFIG`, and the stream client's
+fourth argument replaces any part of it — `enabled: false` makes a dropped feed
+loud instead of silent.
+
+One message, or a connection that holds for `stableConnectionMs` (five seconds by
+default), proves the subscription works and gives the whole budget back. So a feed
+that delivers and then drops keeps coming back; `MAX_RETRIES` is for a stream that
+cannot get a message at all. When the attempts are spent the stream is finished: it
+emits `disconnect` with reason `max-retries` and an `error` named `MAX_RETRIES`,
+moves to `Failed`, and `start()` throws from then on. Recover by building a new
+stream from the same client — the client keeps its gRPC channel open, so that costs
+an RPC, not a handshake.
 
 ## Markets used for the proofs
 
@@ -244,7 +253,7 @@ silent.
 
 ```sh
 bun run check     # oxlint, oxfmt --check, tsc --noEmit, bun test
-bun test          # 59 tests: encodings, EIP-712 payload, decimal scaling, pagination
+bun test          # 69 tests: encodings, EIP-712 payload, decimal scaling, pagination, retry policy
 bun run build     # tsdown → dist/, ESM and CJS with declarations
 bun run check:pack # the file list a publish would carry; refuses an unexpected one
 bun pm pack       # the publishable tarball

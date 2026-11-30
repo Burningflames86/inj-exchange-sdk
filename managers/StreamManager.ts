@@ -47,7 +47,7 @@ export class StreamManager<StreamResponse> extends EventEmitter<
 > {
   private streamFactory: () => ClientReadableStream<StreamResponse>;
   private subscription: ClientReadableStream<StreamResponse> | null = null;
-  private state: StreamState = StreamState.Idle;
+  private currentState: StreamState = StreamState.Idle;
   private retryConfig: StreamManagerRetryConfig;
   private streamError: ServerErrorResponse | null = null;
   private retryAttempts: number = 0;
@@ -67,9 +67,20 @@ export class StreamManager<StreamResponse> extends EventEmitter<
     this.retryConfig = { ...DEFAULT_RETRY_CONFIG, ...retryConfig };
   }
 
+  /** Where the stream is in its lifecycle; `Failed` is terminal. */
+  public get state(): StreamState {
+    return this.currentState;
+  }
+
   public start(): void {
     if (this.isDestroyed) {
       throw new Error("Cannot start a destroyed stream");
+    }
+
+    if (this.currentState == StreamState.Failed) {
+      throw new Error(
+        "Cannot start a stream that used up its retries; build a new stream from the client",
+      );
     }
 
     if (this.subscription) return;
@@ -77,21 +88,22 @@ export class StreamManager<StreamResponse> extends EventEmitter<
     this.streamError = null;
 
     this.updateState(
-      this.state == StreamState.Idle || this.state == StreamState.Stopped
+      this.currentState == StreamState.Idle ||
+        this.currentState == StreamState.Stopped
         ? StreamState.Connecting
         : StreamState.Reconnecting,
     );
 
     if (
-      this.state == StreamState.Reconnecting ||
-      this.state == StreamState.Connecting
+      this.currentState == StreamState.Reconnecting ||
+      this.currentState == StreamState.Connecting
     )
       this.scheduleConnectionStable();
 
     this.subscription.on("data", (data: StreamResponse) => {
       if (
-        this.state == StreamState.Reconnecting ||
-        this.state == StreamState.Connecting
+        this.currentState == StreamState.Reconnecting ||
+        this.currentState == StreamState.Connecting
       )
         this.markConnectionStable();
       this.emit("data", data);
@@ -104,7 +116,12 @@ export class StreamManager<StreamResponse> extends EventEmitter<
   }
 
   public stop(): void {
-    if (this.state == StreamState.Idle || this.state == StreamState.Destroyed)
+    // a failed stream is finished; stopping it would hand start() a way back in
+    if (
+      this.currentState == StreamState.Idle ||
+      this.currentState == StreamState.Destroyed ||
+      this.currentState == StreamState.Failed
+    )
       return;
     this.clearStableConnectionTimeout();
     this.clearReconnectionTimeout();
@@ -133,16 +150,20 @@ export class StreamManager<StreamResponse> extends EventEmitter<
   }
 
   private get isDestroyed(): boolean {
-    return this.state == StreamState.Destroyed;
+    return this.currentState == StreamState.Destroyed;
   }
 
   private updateState(newState: StreamState): void {
-    if (this.state === newState) return;
-    this.state = newState;
+    if (this.currentState === newState) return;
+    this.currentState = newState;
   }
 
   private handleReconnection(): void {
-    if (this.state == StreamState.Stopped) return;
+    if (
+      this.currentState == StreamState.Stopped ||
+      this.currentState == StreamState.Failed
+    )
+      return;
 
     this.clearStableConnectionTimeout();
     this.clearReconnectionTimeout();
@@ -157,15 +178,17 @@ export class StreamManager<StreamResponse> extends EventEmitter<
       emittedError.methodName = path.methodName;
       this.emit("error", emittedError);
     }
-    const reason: StreamDisconnectReason = streamError
-      ? StreamDisconnectReason.StreamError
-      : StreamDisconnectReason.StreamEnded;
-
     const retryAttemptsRemaining: boolean =
       this.retryAttempts < this.retryConfig.maxAttempts;
     let willRetry: boolean = this.retryConfig.enabled && retryAttemptsRemaining;
     if (willRetry && streamError)
       willRetry = ifRetryableError(streamError.code);
+
+    const reason: StreamDisconnectReason = !retryAttemptsRemaining
+      ? StreamDisconnectReason.MaxRetries
+      : streamError
+        ? StreamDisconnectReason.StreamError
+        : StreamDisconnectReason.StreamEnded;
 
     this.emit("disconnect", {
       reason,
@@ -184,7 +207,11 @@ export class StreamManager<StreamResponse> extends EventEmitter<
     }
 
     if (!willRetry) {
-      this.updateState(StreamState.Stopped);
+      // Out of retries means this stream is finished: start() refuses from here
+      // and the caller builds a new stream instead of reviving a dead one.
+      this.updateState(
+        retryAttemptsRemaining ? StreamState.Stopped : StreamState.Failed,
+      );
       return;
     }
 
@@ -219,11 +246,17 @@ export class StreamManager<StreamResponse> extends EventEmitter<
   }
 
   private markConnectionStable(): void {
+    if (
+      this.currentState != StreamState.Connecting &&
+      this.currentState != StreamState.Reconnecting
+    )
+      return;
     this.updateState(StreamState.Connected);
     this.emit("connect", {
       isReconnect: this.retryAttempts > 0,
       attempt: this.retryAttempts,
     });
+    // one message proves the subscription works, so the budget starts over
     this.retryAttempts = 0;
     this.clearStableConnectionTimeout();
   }

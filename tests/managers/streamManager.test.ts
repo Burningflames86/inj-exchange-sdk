@@ -8,6 +8,7 @@ import {
 } from "../../managers/StreamManager";
 import {
   StreamDisconnectReason,
+  StreamState,
   type StreamManagerRetryConfig,
 } from "../../types/stream";
 
@@ -137,6 +138,61 @@ describe("StreamManager retry policy", () => {
     expect(retries).toHaveLength(1);
     expect(streams).toHaveLength(2);
     expect(connects.at(-1)).toMatchObject({ isReconnect: true });
+  });
+
+  it("reports max-retries as the reason once the budget is spent", async () => {
+    const { manager, streams, disconnects } = setup({ maxAttempts: 1 });
+
+    manager.start();
+    for (let i = 0; i < 2; i++) {
+      streams.at(-1)!.emit("end");
+      await settle();
+    }
+
+    expect(disconnects.at(-1)).toMatchObject({
+      reason: StreamDisconnectReason.MaxRetries,
+      willRetry: false,
+    });
+  });
+
+  it("is finished once retries are spent: start() refuses and stop() is a no-op", async () => {
+    const { manager, streams } = setup({ maxAttempts: 1 });
+
+    manager.start();
+    for (let i = 0; i < 2; i++) {
+      streams.at(-1)!.emit("end");
+      await settle();
+    }
+
+    expect(manager.state).toBe(StreamState.Failed);
+    expect(() => manager.start()).toThrow(/used up its retries/);
+    expect(streams).toHaveLength(2);
+
+    manager.stop();
+    expect(manager.state).toBe(StreamState.Failed);
+    expect(() => manager.start()).toThrow(/used up its retries/);
+  });
+
+  it("hands the whole budget back as soon as a message arrives", async () => {
+    // one message proves the subscription works, so a stream that delivers data
+    // and drops is never on its last legs
+    const { manager, streams, retries } = setup({
+      maxAttempts: 1,
+      stableConnectionMs: 10_000,
+    });
+
+    manager.start();
+    for (let i = 0; i < 4; i++) {
+      const stream = streams.at(-1)!;
+      stream.emit("data", { ok: true });
+      stream.emit("end");
+      await settle();
+    }
+
+    // four drops, and every one of them was retried: the counter never ran out
+    expect(retries).toHaveLength(4);
+    expect(streams).toHaveLength(5);
+    expect(manager.state).not.toBe(StreamState.Failed);
   });
 });
 

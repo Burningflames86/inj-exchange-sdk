@@ -7,6 +7,8 @@ export enum StreamState {
   Reconnecting,
   Stopped,
   Destroyed,
+  /** Retries ran out: this stream is finished and cannot be started again. */
+  Failed,
 }
 export interface StreamManagerRetryConfig {
   enabled: boolean;
