@@ -253,7 +253,7 @@ an RPC, not a handshake.
 
 ```sh
 bun run check     # oxlint, oxfmt --check, tsc --noEmit, bun test
-bun test          # 69 tests: encodings, EIP-712 payload, decimal scaling, pagination, retry policy
+bun test          # 68 tests: encodings, EIP-712 payload, decimal scaling, pagination, retry policy
 bun run build     # tsdown → dist/, ESM and CJS with declarations
 bun run check:pack # the file list a publish would carry; refuses an unexpected one
 bun pm pack       # the publishable tarball
